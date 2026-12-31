@@ -1,0 +1,46 @@
+# The made-up meeting in the sample. Town, people and events are invented. Voices are made by a computer.
+# speaker | words | pause after, in seconds
+mayor | Good evening, everyone. It is six o'clock, and I call this regular meeting of the Wexley Falls Town Council to order. | 0.8
+mayor | First is the agenda. Is there a motion to approve the agenda? | 0.7
+raman | So moved. | 0.5
+tackett | Second. | 0.6
+mayor | All those in favor? | 0.5
+all | Aye. | 0.6
+mayor | Opposed? The motion carries. | 0.9
+mayor | Next is the water main on Mill Street. Mr. Abbott? | 0.7
+abbott | Thank you, Mayor. We had three bids for the Mill Street water main. The lowest was one hundred eighty four thousand five hundred dollars, from Tolland Pipe and Excavating. The old pipe has broken four times since last winter, and staff recommend the low bid. | 0.8
+mayor | Any questions? Then I will take a motion. | 0.7
+huffner | I move to award the Mill Street water main contract to Tolland Pipe and Excavating for one hundred eighty four thousand five hundred dollars. | 0.6
+mayor | Motion by Mr. Huffner. Is there a second? | 0.6
+raman | Second. | 0.5
+mayor | Seconded by Ms. Raman. All those in favor? | 0.5
+all | Aye. | 0.6
+mayor | Any opposed? Hearing none, the motion passes unanimously. | 0.9
+mayor | Next is the ordinance on short term rentals. This is the second reading. | 0.7
+beasley | I have lived on Orchard Lane for thirty years, and half my block is now rented by the night. I think ninety nights a year is plenty. | 0.7
+tackett | I understand that, but some of those owners are paying their taxes with that money. I can't support a cap tonight. | 0.8
+beasley | I make a motion to adopt the ordinance limiting short term rentals to ninety nights a year. | 0.7
+raman | I'll second that. | 0.6
+mayor | We have a motion by Ms. Beasley and a second by Ms. Raman. The clerk will call the roll. | 0.8
+clerk | Beasley? | 0.4
+beasley | Yes. | 0.4
+clerk | Huffner? | 0.4
+huffner | No. | 0.4
+clerk | Raman? | 0.4
+raman | Yes. | 0.4
+clerk | Tackett? | 0.4
+tackett | No. | 0.4
+clerk | Mayor Castellan? | 0.5
+mayor | Yes. | 0.6
+clerk | The motion passes three to two. | 0.9
+mayor | Item six is library hours. | 0.6
+tackett | I move that we close the library on Sundays to save eleven thousand dollars. | 0.7
+mayor | Is there a second? | 2.2
+mayor | Is there a second to the motion? | 2.4
+mayor | Hearing none, the motion dies for lack of a second. | 0.9
+mayor | One note before we close. The county will repave Route Nine in June. That is a two point one million dollar job, and it is county money, not ours. | 0.9
+huffner | I make a motion to adjourn. | 0.5
+beasley | Second. | 0.5
+mayor | All those in favor? | 0.4
+all | Aye. | 0.6
+mayor | We are adjourned. Good night, everyone. | 0.8

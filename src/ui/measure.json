@@ -1,0 +1,121 @@
+{
+ "places": [
+  "Irvington",
+  "East Grand Forks",
+  "Belmont"
+ ],
+ "meetings": 12,
+ "key": 137,
+ "found": 120,
+ "listed": 133,
+ "simple": {
+  "found": 94,
+  "listed": 143
+ },
+ "result": {
+  "of": 117,
+  "said": 116,
+  "right": 116
+ },
+ "mover": {
+  "of": 21,
+  "said": 9,
+  "right": 7
+ },
+ "seconder": {
+  "of": 21,
+  "said": 8,
+  "right": 7
+ },
+ "count": {
+  "of": 21,
+  "said": 4,
+  "right": 4
+ },
+ "each": [
+  {
+   "name": "Irvington, August 14, 2025",
+   "minutes": 58,
+   "key": 9,
+   "found": 8,
+   "listed": 8
+  },
+  {
+   "name": "Irvington, September 11, 2025",
+   "minutes": 79,
+   "key": 13,
+   "found": 9,
+   "listed": 9
+  },
+  {
+   "name": "Irvington, October 9, 2025",
+   "minutes": 48,
+   "key": 10,
+   "found": 9,
+   "listed": 11
+  },
+  {
+   "name": "Irvington, November 13, 2025",
+   "minutes": 77,
+   "key": 14,
+   "found": 12,
+   "listed": 15
+  },
+  {
+   "name": "Irvington, December 11, 2025",
+   "minutes": 60,
+   "key": 14,
+   "found": 13,
+   "listed": 13
+  },
+  {
+   "name": "Irvington, January 8, 2026",
+   "minutes": 48,
+   "key": 11,
+   "found": 11,
+   "listed": 11
+  },
+  {
+   "name": "Irvington, February 12, 2026",
+   "minutes": 55,
+   "key": 10,
+   "found": 7,
+   "listed": 9
+  },
+  {
+   "name": "Irvington, April 9, 2026",
+   "minutes": 62,
+   "key": 11,
+   "found": 9,
+   "listed": 11
+  },
+  {
+   "name": "Irvington, June 11, 2026",
+   "minutes": 42,
+   "key": 10,
+   "found": 10,
+   "listed": 12
+  },
+  {
+   "name": "Irvington, July 9, 2026",
+   "minutes": 47,
+   "key": 12,
+   "found": 12,
+   "listed": 12
+  },
+  {
+   "name": "East Grand Forks, January 2, 2024",
+   "minutes": 16,
+   "key": 15,
+   "found": 14,
+   "listed": 15
+  },
+  {
+   "name": "Belmont, February 6, 2023",
+   "minutes": 158,
+   "key": 8,
+   "found": 6,
+   "listed": 7
+  }
+ ]
+}
