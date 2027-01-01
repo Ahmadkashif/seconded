@@ -12,6 +12,6 @@ export default function Page() {
       <h2>Who else handles it</h2><p>The company that hosts our server, the one that sends our email, and, when you pay, Stripe, which handles your card. Card numbers never reach our server.</p>
       <h2>Cookies</h2><p>One cookie keeps you signed in. There are no tracking cookies and no outside analytics.</p>
       <h2>How long we keep it</h2><p>Until you delete it. A sample workspace is deleted after 24 hours. Backups are replaced over time.</p>
-      <h2>Your choices</h2><p>You can download or delete a meeting, a workspace or your account yourself. If you are named in a public record and something is wrong, use the form on that page, which goes to the newsroom that wrote it. For anything else, <Link href="/contact">write to us</Link>.</p></div>
+      <h2>Your choices</h2><p>You can download or delete a meeting, a workspace or your account yourself. Once a story was marked ready, only an owner of the workspace can delete its meeting. If you are named in a public record and something is wrong, use the form on that page, which goes to the newsroom that wrote it. For anything else, <Link href="/contact">write to us</Link>.</p></div>
   );
 }

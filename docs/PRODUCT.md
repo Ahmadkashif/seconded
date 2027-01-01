@@ -20,6 +20,7 @@
 6. A named person marks the story ready. That is refused while a sentence rests on something nobody checked.
 7. Copy the story, or download it as a document, a web page or a spreadsheet of votes. Share the public vote record by link.
 8. When something was wrong after all, a correction is written down with what it said before, and the public record shows it.
+9. Every version that was marked ready is kept word for word. Once a story was ready, only an owner can delete the meeting or its council, also when the story is back in draft.
 
 ## Choices a person can make, each tested
 
