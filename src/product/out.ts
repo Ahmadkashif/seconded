@@ -6,7 +6,7 @@ import { db } from "../server/db.ts";
 import { Oops } from "../server/errors.ts";
 import { csv } from "../server/export.ts";
 import type { Scoped } from "../server/scoped.ts";
-import { type Body, type Correction, correctionsOf, type Item, itemsOf, type Meeting, quoteText, read, storyOf, wordsOf } from "./meetings.ts";
+import { type Body, type Correction, correctionsOf, type Item, itemsOf, type Meeting, quoteText, read, type Story, storyOf, wordsOf, type Issued } from "./meetings.ts";
 
 export const outcomes: Record<Item["outcome"], string> = { passed: "Passed", failed: "Failed", tabled: "Put off", withdrawn: "Withdrawn", died: "No second", unclear: "Not clear" };
 export const fileName = (m: Meeting, what: string, ext: string) => `${m.held_on} ${m.title.replace(/[^\p{L}\p{N} -]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60)} ${what}.${ext}`;
@@ -14,16 +14,18 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 type Say = { text: string; at: number | null; quote: boolean; bullet: boolean };
 /** The story's paragraphs in order, with quotes filled in from the recording. */
-export function paragraphs(d: Scoped, m: Meeting): { headline: string; ready: boolean; say: Say[] } {
-  const s = storyOf(d, m.id); if (!s) throw new Oops(409, "Write the draft first."); const at = new Map(itemsOf(d, m.id).map((i) => [i.id, i.at]));
+export function paragraphs(d: Scoped, m: Meeting, s: Pick<Story, "headline" | "parts" | "state"> | undefined = storyOf(d, m.id)): { headline: string; ready: boolean; say: Say[] } {
+  if (!s) throw new Oops(409, "Write the draft first."); const at = new Map(itemsOf(d, m.id).map((i) => [i.id, i.at]));
   return { headline: s.headline, ready: s.state === "ready", say: read<Part[]>(s.parts).map((p) => (p.quote ? { text: `“${quoteText(d, m.id, p.quote).replace(/[.,;]?$/, ",")}” ${p.quote.who || "[who?]"} said.`, at: p.quote.at, quote: true, bullet: false } : { text: p.text.replace(/^•\s*/, ""), at: p.items.length === 1 ? (at.get(p.items[0]) ?? null) : null, quote: false, bullet: /^•/.test(p.text) })) };
 }
 const fixes = (c: Correction[]) => c.map((x) => ({ on: x.printed_on, text: x.notice }));
 const banner = "DRAFT, NOT CHECKED TO THE END";
 
-export function storyText(d: Scoped, m: Meeting): string {
-  const p = paragraphs(d, m), c = fixes(correctionsOf(d, m.id)); return [...(p.ready ? [] : [banner]), p.headline, "", ...p.say.flatMap((x, i) => [`${x.bullet ? "- " : ""}${x.text}`, ...(x.bullet && p.say[i + 1]?.bullet ? [] : [""])]), ...(c.length ? ["Corrections", ...c.map((x) => `${newsDate(x.on, true)}: ${x.text}`)] : [])].join("\n").trimEnd() + "\n";
+export function storyText(d: Scoped, m: Meeting, s = storyOf(d, m.id)): string {
+  const p = paragraphs(d, m, s), c = fixes(correctionsOf(d, m.id)); return [...(p.ready ? [] : [banner]), p.headline, "", ...p.say.flatMap((x, i) => [`${x.bullet ? "- " : ""}${x.text}`, ...(x.bullet && p.say[i + 1]?.bullet ? [] : [""])]), ...(c.length ? ["Corrections", ...c.map((x) => `${newsDate(x.on, true)}: ${x.text}`)] : [])].join("\n").trimEnd() + "\n";
 }
+/** A version that was marked ready, word for word. One from before we kept the words is put together from its paragraphs. */
+export const issuedText = (d: Scoped, m: Meeting, v: Issued) => v.words || `${v.headline}\n\n${paragraphs(d, m, { ...v, state: "ready" }).say.map((x) => `${x.bullet ? "- " : ""}${x.text}`).join("\n\n")}\n`;
 /** Plain tags only, so it pastes cleanly into any newsroom site. */
 export function storyHtml(d: Scoped, m: Meeting): string {
   const p = paragraphs(d, m), c = fixes(correctionsOf(d, m.id)), link = (x: Say) => { const u = m.link && x.at !== null ? atMoment(m.link, x.at) : ""; return u ? ` <a href="${esc(u)}">Hear it at ${clock(x.at!)}</a>` : ""; }, out: string[] = []; let list = false;

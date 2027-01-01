@@ -11,12 +11,16 @@ import { deleteFile } from "../server/files.ts";
 import type { Scoped } from "../server/scoped.ts";
 import type { Workspace } from "../server/workspace.ts";
 import { today } from "../server/zone.ts";
+import { assertCanDelete } from "./finished.ts";
+import { storyText } from "./out.ts";
 
 export type Body = { id: string; name: string; place: string; members: string; watch: string; money_over: number; created_at: string };
-export type Meeting = { id: string; workspace_id: string; body_id: string; held_on: string; title: string; link: string; source: "audio" | "text"; audio_id: string | null; audio_type: string; state: "waiting" | "listening" | "ready" | "failed"; progress: number; problem: string; tries: number; seconds: number; agenda: string; added_by: string; told: string; created_at: string; updated_at: string };
+export type Meeting = { id: string; workspace_id: string; body_id: string; held_on: string; title: string; link: string; source: "audio" | "text"; audio_id: string | null; audio_type: string; state: "waiting" | "listening" | "ready" | "failed"; progress: number; problem: string; tries: number; seconds: number; agenda: string; added_by: string; told: string; created_at: string; updated_at: string; finished_at: string | null };
 export type Item = { id: string; meeting_id: string; kind: Found["kind"]; at: number; until: number; title: string; mover: string; seconder: string; outcome: Found["outcome"]; yes: number | null; no: number | null; abstain: number | null; method: Found["method"]; votes: string; amount: string; agenda_item: string; words: string; unsure: string; state: "found" | "checked" | "dropped"; by_machine: number; first: string | null; checked_by: string; checked_at: string | null; updated_at: string };
 export type Story = { id: string; meeting_id: string; headline: string; parts: string; state: "draft" | "ready"; ready_by: string; ready_at: string | null; updated_at: string };
 export type Correction = { id: string; meeting_id: string; item_id: string | null; was: string; is_now: string; notice: string; by_name: string; created_at: string; printed_on: string };
+/** A version that was marked ready, as it was then. */
+export type Issued = { id: string; meeting_id: string; headline: string; parts: string; words: string; ready_by: string; ready_at: string };
 type Kept = { id: string; meeting_id: string; heard: string; fixes: string; plain: string };
 export const read = <T>(s: string) => JSON.parse(s) as T;
 const it = "That meeting";
@@ -80,10 +84,12 @@ export function setMeeting(ws: Workspace, id: string, g: z.infer<typeof MeetingC
   if (g.agenda !== undefined && m.agenda !== next.agenda) { ws.record("agenda.changed", next.title, null, `${read<AgendaItem[]>(next.agenda).length} agenda items`); if (next.state === "ready") look(ws.data, id); } return { meeting: next };
 }
 export function removeMeeting(ws: Workspace, id: string) {
-  const m = ws.data.get<Meeting>("meeting", id, it); if (m.audio_id) try { deleteFile(ws.id, m.audio_id); } catch { /* Already gone. */ }
+  const m = ws.data.get<Meeting>("meeting", id, it); assertCanDelete(ws, m.finished_at, "The story about this meeting was marked ready once, so it may be in print."); if (m.audio_id) try { deleteFile(ws.id, m.audio_id); } catch { /* Already gone. */ }
   db().prepare("delete from share where kind = 'meeting' and record_id = ? and workspace_id = ?").run(id, ws.id); ws.data.remove("meeting", id); ws.record("meeting.deleted", m.title); return m;
 }
-export function removeBody(ws: Workspace, id: string) { const b = ws.data.get<Body>("body", id, "That council or board"); for (const m of ws.data.list<Meeting>("meeting", { where: { body_id: id } })) removeMeeting(ws, m.id); ws.data.remove("body", id); ws.record("body.deleted", b.name); }
+export function removeBody(ws: Workspace, id: string) {
+  const b = ws.data.get<Body>("body", id, "That council or board"), all = ws.data.list<Meeting>("meeting", { where: { body_id: id }, limit: 100_000 }); assertCanDelete(ws, all.find((m) => m.finished_at)?.finished_at ?? null, `${b.name} has a story that was marked ready.`); for (const m of all) removeMeeting(ws, m.id); ws.data.remove("body", id); ws.record("body.deleted", b.name);
+}
 function ready(ws: Workspace, id: string) { const m = ws.data.get<Meeting>("meeting", id, it); if (m.state !== "ready") throw new Oops(409, "We have not finished writing down this meeting."); return m; }
 
 // What the meeting did
@@ -152,10 +158,16 @@ export function troubles(d: Scoped, m: Meeting, s: Pick<Story, "headline" | "par
 export const ReadyIn = z.object({ sure: z.array(z.object({ part: text(40), what: text(200) })).max(500).default([]) });
 /** A named person says the story is right. Nothing goes out because a machine thinks so. */
 export function markReady(ws: Workspace, meetingId: string, g: z.infer<typeof ReadyIn>) {
-  const m = ready(ws, meetingId), s = storyOf(ws.data, meetingId); if (!s || !read<Part[]>(s.parts).length) throw new Oops(409, "There is no story yet."); const t = troubles(ws.data, m, s), hard = t.find((x) => x.kind !== "stray"); if (hard) throw new Oops(409, hard.say, "not_ready");
+  const m = ready(ws, meetingId), s = storyOf(ws.data, meetingId); if (!s || !read<Part[]>(s.parts).length) throw new Oops(409, "There is no story yet."); if (s.state === "ready") throw new Oops(409, `${s.ready_by} has already marked this story ready.`); const t = troubles(ws.data, m, s), hard = t.find((x) => x.kind !== "stray"); if (hard) throw new Oops(409, hard.say, "not_ready");
   const open = t.filter((x) => !g.sure.some((y) => y.part === x.part && y.what === x.what)); if (open.length) throw new Oops(409, `${open[0].say} Check it, then tick it off.`, "not_ready");
-  const story = ws.data.update<Story>("story", s.id, { state: "ready", ready_by: ws.userName, ready_at: new Date().toISOString() }); ws.record("story.ready", s.headline, null, t.length ? `Also vouched for: ${t.map((x) => x.what).join(", ")}` : null); return { story };
+  return db().transaction(() => {
+    const story = ws.data.update<Story>("story", s.id, { state: "ready", ready_by: ws.userName, ready_at: new Date().toISOString() });
+    // The database has just kept this version. Its words go in too, because a later change to the transcript would change its quotes.
+    ws.data.update("issued", issuedOf(ws.data, meetingId).find((v) => !v.words)!.id, { words: storyText(ws.data, m) }); ws.record("story.ready", s.headline, null, t.length ? `Also vouched for: ${t.map((x) => x.what).join(", ")}` : null); return { story };
+  })();
 }
+/** Every version that was marked ready, newest first. */
+export const issuedOf = (d: Scoped, meetingId: string) => d.list<Issued>("issued", { where: { meeting_id: meetingId }, order: "ready_at", desc: true });
 export const correctionsOf = (d: Scoped, meetingId: string) => d.list<Correction>("correction", { where: { meeting_id: meetingId }, desc: true });
 
 // Search

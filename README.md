@@ -45,6 +45,7 @@ A two-hour recording takes ten to twenty minutes on two processor threads. One r
 2. **Find.** `src/engine/find.ts` follows how motions go: someone asks or moves, someone seconds, the chair calls the vote, the result is said. `names.ts` puts misheard names right from the list of members.
 3. **Check.** A person listens. What the machine wrote is kept next to what the person changed.
 4. **Write.** `src/engine/story.ts` writes the draft by fixed rules, and knows which item each sentence rests on.
+5. **Keep.** Every version marked ready stays as it was, whatever is edited later. Once a story was ready, only an owner can delete its meeting or its council.
 
 No recording goes to an AI company, and no key is needed.
 

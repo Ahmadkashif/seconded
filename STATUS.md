@@ -20,12 +20,13 @@ Seconded, first version. Checked January 1, 2027. Port 5222.
 | 12 | One newsroom never sees another's meetings. The sample is marked | Met | `tests/api/isolation.test.ts` tries every address |
 | 13 | Measured on real meetings that were put aside, against the simple way | Met | `eval/RESULTS.md` |
 | 14 | The journey at 360 px and on a laptop, no serious axe findings | Met | Browser tests, axe on every page |
+| 15 | Every version marked ready is kept, and from then on only an owner deletes the meeting or its council | Met | `tests/api/finished.test.ts`: kept word for word through an edit, a new draft, a correction and a changed transcript. A member is refused and reads whom to ask. It also upgrades an older database. Browser test for both roles |
 
 ## Measured
 
 From a clean copy on January 1, 2027:
 
-- Unit and API tests: 113 of 113 passed. Type check clean. `npm audit`: 0 vulnerabilities.
+- Unit and API tests: 119 of 119 passed. Type check clean. `npm audit`: 0 vulnerabilities.
 - Browser tests with the real speech model, laptop and 360 px phone: 22 of 22 passed.
 - `docker compose up --build`: builds, starts, answers `/api/health`, and hears a recording.
 - Lighthouse: home, pricing and method pages score 91 to 100 for performance on a phone and 100 on a laptop, and 100 for accessibility. The home page is 258 KB with its pictures and fonts.

@@ -8,7 +8,7 @@ import { db } from "../server/db.ts";
 import { saveFile } from "../server/files.ts";
 import type { Scoped } from "../server/scoped.ts";
 import type { Workspace } from "../server/workspace.ts";
-import { type Body, type Item, itemsOf, makeDraft, markReady, type Meeting, saveStory, setItem, take, troubles } from "./meetings.ts";
+import { type Body, issuedOf, type Item, itemsOf, makeDraft, markReady, type Meeting, saveStory, setItem, take, troubles } from "./meetings.ts";
 
 const at = (...p: string[]) => join(/* turbopackIgnore: true */ process.cwd(), ...p), day = (ago: number) => new Date(Date.now() - ago * 86400_000).toISOString().slice(0, 10);
 /** Councils meet on weekday evenings, so a sample meeting never falls on a weekend. */
@@ -24,7 +24,7 @@ export async function seedSample({ id, data }: { id: string; data: Scoped }) {
   const council = body("Wexley Falls Town Council", COUNCIL, ["short term rentals", "library"]), school = body("Wexley Falls School Board", BOARD, ["bus"]);
   const meeting = (b: Body, ago: number, t: Transcript, row: object, who = eli) => on(ago - 1, 13, () => { const m = data.insert<Meeting>("meeting", { body_id: b.id, held_on: evening(ago), title: `${b.name} meeting`, source: "text", added_by: who.userName, state: "waiting", ...row }); take(data, m.id, t); who.record("meeting.added", m.title, null, `${b.name}, ${evening(ago)}`); return m; });
   const words = (f: string) => readFileSync(at("src/product/sample", f), "utf8"), find = (m: Meeting, re: RegExp) => itemsOf(data, m.id).find((i) => re.test(i.title)) as Item;
-  const ready = (m: Meeting, ago: number) => { const { story } = makeDraft(joan, m.id); markReady(joan, m.id, { sure: troubles(data, m, story).map(({ part, what }) => ({ part, what })) }); data.update("story", story.id, { ready_at: `${day(ago)}T16:12:00.000Z` }); };
+  const ready = (m: Meeting, ago: number) => { const { story } = makeDraft(joan, m.id); markReady(joan, m.id, { sure: troubles(data, m, story).map(({ part, what }) => ({ part, what })) }); const at = `${day(ago)}T16:12:00.000Z`; data.update("story", story.id, { ready_at: at }); data.update("issued", issuedOf(data, m.id)[0].id, { ready_at: at }); data.update("meeting", m.id, { finished_at: issuedOf(data, m.id).at(-1)!.ready_at }); };
 
   // Two weeks ago: everything checked, story in draft with a quote.
   const old = meeting(council, 16 - 5, readText(words("council-earlier.vtt")), {}); on(9, 15, () => { for (const i of itemsOf(data, old.id)) setItem(eli, i.id, { state: "checked" }); });
