@@ -10,12 +10,13 @@ import { Oops } from "../server/errors.ts";
 import { deleteFile } from "../server/files.ts";
 import type { Scoped } from "../server/scoped.ts";
 import type { Workspace } from "../server/workspace.ts";
+import { today } from "../server/zone.ts";
 
 export type Body = { id: string; name: string; place: string; members: string; watch: string; money_over: number; created_at: string };
 export type Meeting = { id: string; workspace_id: string; body_id: string; held_on: string; title: string; link: string; source: "audio" | "text"; audio_id: string | null; audio_type: string; state: "waiting" | "listening" | "ready" | "failed"; progress: number; problem: string; tries: number; seconds: number; agenda: string; added_by: string; told: string; created_at: string; updated_at: string };
 export type Item = { id: string; meeting_id: string; kind: Found["kind"]; at: number; until: number; title: string; mover: string; seconder: string; outcome: Found["outcome"]; yes: number | null; no: number | null; abstain: number | null; method: Found["method"]; votes: string; amount: string; agenda_item: string; words: string; unsure: string; state: "found" | "checked" | "dropped"; by_machine: number; first: string | null; checked_by: string; checked_at: string | null; updated_at: string };
 export type Story = { id: string; meeting_id: string; headline: string; parts: string; state: "draft" | "ready"; ready_by: string; ready_at: string | null; updated_at: string };
-export type Correction = { id: string; meeting_id: string; item_id: string | null; was: string; is_now: string; notice: string; by_name: string; created_at: string };
+export type Correction = { id: string; meeting_id: string; item_id: string | null; was: string; is_now: string; notice: string; by_name: string; created_at: string; printed_on: string };
 type Kept = { id: string; meeting_id: string; heard: string; fixes: string; plain: string };
 export const read = <T>(s: string) => JSON.parse(s) as T;
 const it = "That meeting";
@@ -72,8 +73,10 @@ export function look(d: Scoped, meetingId: string): number {
 }
 export function lookAgain(ws: Workspace, meetingId: string) { const m = ready(ws, meetingId), found = look(ws.data, m.id); ws.record("meeting.read.again", m.title, null, `${found} items not checked yet`); return { found }; }
 
+/** A meeting that is added here has been held. */
+export function held(ws: Workspace, day: string) { if (day > today(ws)) throw new Oops(400, "That day has not come yet. Choose the day the meeting was held."); }
 export function setMeeting(ws: Workspace, id: string, g: z.infer<typeof MeetingChange>) {
-  const m = ws.data.get<Meeting>("meeting", id, it), next = ws.data.update<Meeting>("meeting", id, { ...g, ...(g.agenda !== undefined ? { agenda: readAgenda(g.agenda) } : {}) }); for (const k of ["held_on", "title", "link"] as const) if (m[k] !== next[k]) ws.record("meeting.changed", next.title, m[k], next[k]);
+  const m = ws.data.get<Meeting>("meeting", id, it); if (g.held_on && g.held_on !== m.held_on) held(ws, g.held_on); const next = ws.data.update<Meeting>("meeting", id, { ...g, ...(g.agenda !== undefined ? { agenda: readAgenda(g.agenda) } : {}) }); for (const k of ["held_on", "title", "link"] as const) if (m[k] !== next[k]) ws.record("meeting.changed", next.title, m[k], next[k]);
   if (g.agenda !== undefined && m.agenda !== next.agenda) { ws.record("agenda.changed", next.title, null, `${read<AgendaItem[]>(next.agenda).length} agenda items`); if (next.state === "ready") look(ws.data, id); } return { meeting: next };
 }
 export function removeMeeting(ws: Workspace, id: string) {
@@ -110,7 +113,7 @@ export function setItem(ws: Workspace, id: string, { notice, ...g }: z.infer<typ
     const i = ws.data.update<Item>("item", id, next), changed = differ(was, i); sane({ yes: i.yes, no: i.no, mover: i.mover, seconder: i.seconder }); const s = storyOf(ws.data, m.id), out = s?.state === "ready" && read<Part[]>(s.parts).some((p) => p.items.includes(id));
     if (out && (changed.length || (i.state !== "checked" && was.state === "checked"))) {
       if (!notice || notice.length < 10) throw new Oops(409, "The story about this meeting is marked ready. Write a correction for readers, so they can see what was wrong.", "needs_notice");
-      ws.data.insert("correction", { meeting_id: m.id, item_id: id, was: changed.map((c) => `${c.word}: ${c.was}`).join("; ") || was.title, is_now: changed.map((c) => `${c.word}: ${c.now}`).join("; ") || "Removed", notice, by_name: ws.userName }); ws.data.update("story", s.id, { state: "draft", ready_by: "", ready_at: null }); ws.record("correction.written", i.title, null, notice);
+      ws.data.insert("correction", { meeting_id: m.id, item_id: id, was: changed.map((c) => `${c.word}: ${c.was}`).join("; ") || was.title, is_now: changed.map((c) => `${c.word}: ${c.now}`).join("; ") || "Removed", notice, by_name: ws.userName, printed_on: today(ws) }); ws.data.update("story", s.id, { state: "draft", ready_by: "", ready_at: null }); ws.record("correction.written", i.title, null, notice);
     }
     if (changed.length) ws.record("item.changed", i.title, changed.map((c) => `${c.word}: ${c.was}`).join("; "), changed.map((c) => `${c.word}: ${c.now}`).join("; ")); if (g.state && g.state !== was.state) ws.record(`item.${g.state === "found" ? "reopened" : g.state}`, i.title, null, m.title); return { item: i };
   })();

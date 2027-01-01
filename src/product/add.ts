@@ -6,7 +6,7 @@ import { deleteFile, getFile, saveFile } from "../server/files.ts";
 import { assertRoom } from "../server/plans.ts";
 import type { Workspace } from "../server/workspace.ts";
 import { canListen, kick, lengthOf } from "./listen.ts";
-import { type Body, type Meeting, type MeetingIn, take } from "./meetings.ts";
+import { type Body, held, type Meeting, type MeetingIn, take } from "./meetings.ts";
 
 const SOUND = ["audio/ogg", "audio/ogg; codecs=opus", "audio/opus", "audio/mpeg", "audio/wav", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/flac", "audio/webm", "video/webm", "video/mp4", "video/quicktime", "video/ogg", "application/ogg", "video/matroska", "video/x-matroska"];
 const LONGEST = 10 * 3600;
@@ -18,7 +18,7 @@ function readWords(s: string): Transcript {
 /** Adds a meeting from a recording, a captions file or pasted text. */
 export async function addMeeting(ws: Workspace, g: z.infer<typeof MeetingIn>, file: File | null, pasted: string): Promise<Meeting> {
   const b = ws.data.get<Body>("body", g.body_id, "That council or board"), row = { body_id: b.id, held_on: g.held_on, title: nameFor(b, g.title), link: g.link, agenda: readAgenda(g.agenda), added_by: ws.userName };
-  if (g.held_on > new Date(Date.now() + 36 * 3600_000).toISOString().slice(0, 10)) throw new Oops(400, "That day has not come yet. Choose the day the meeting was held.");
+  held(ws, g.held_on);
   if (!file?.size && !pasted.trim()) throw new Oops(400, "Add a recording, a captions file, or paste the transcript.");
   const isText = !file?.size || /\.(vtt|srt|txt|sbv|csv)$/i.test(file.name) || /^text\//.test(file.type);
   if (isText) {

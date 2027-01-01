@@ -18,7 +18,7 @@ export function paragraphs(d: Scoped, m: Meeting): { headline: string; ready: bo
   const s = storyOf(d, m.id); if (!s) throw new Oops(409, "Write the draft first."); const at = new Map(itemsOf(d, m.id).map((i) => [i.id, i.at]));
   return { headline: s.headline, ready: s.state === "ready", say: read<Part[]>(s.parts).map((p) => (p.quote ? { text: `“${quoteText(d, m.id, p.quote).replace(/[.,;]?$/, ",")}” ${p.quote.who || "[who?]"} said.`, at: p.quote.at, quote: true, bullet: false } : { text: p.text.replace(/^•\s*/, ""), at: p.items.length === 1 ? (at.get(p.items[0]) ?? null) : null, quote: false, bullet: /^•/.test(p.text) })) };
 }
-const fixes = (c: Correction[]) => c.map((x) => ({ on: x.created_at.slice(0, 10), text: x.notice }));
+const fixes = (c: Correction[]) => c.map((x) => ({ on: x.printed_on, text: x.notice }));
 const banner = "DRAFT, NOT CHECKED TO THE END";
 
 export function storyText(d: Scoped, m: Meeting): string {
@@ -55,6 +55,6 @@ export function transcriptText(d: Scoped, m: Meeting): string { const w = wordsO
 
 /** What a reader with the link sees: checked votes and corrections, never the notes, the draft or anything unchecked. */
 export function publicRecord(d: Scoped, m: Meeting) {
-  const b = d.get<Body>("body", m.body_id); return { body: b.name, place: b.place, held_on: m.held_on, title: m.title, link: m.link, votes: itemsOf(d, m.id).filter((i) => i.kind === "vote" && i.state === "checked").map((i) => ({ id: i.id, at: i.at, time: clock(i.at), title: i.title, mover: i.mover, seconder: i.seconder, outcome: i.outcome, tally: tallyOf(i), yes: i.yes, no: i.no, abstain: i.abstain, method: i.method, votes: read<Vote[]>(i.votes) })), corrections: correctionsOf(d, m.id).map((c) => ({ on: c.created_at.slice(0, 10), was: c.was, is_now: c.is_now, notice: c.notice })) };
+  const b = d.get<Body>("body", m.body_id); return { body: b.name, place: b.place, held_on: m.held_on, title: m.title, link: m.link, votes: itemsOf(d, m.id).filter((i) => i.kind === "vote" && i.state === "checked").map((i) => ({ id: i.id, at: i.at, time: clock(i.at), title: i.title, mover: i.mover, seconder: i.seconder, outcome: i.outcome, tally: tallyOf(i), yes: i.yes, no: i.no, abstain: i.abstain, method: i.method, votes: read<Vote[]>(i.votes) })), corrections: correctionsOf(d, m.id).map((c) => ({ on: c.printed_on, was: c.was, is_now: c.is_now, notice: c.notice })) };
 }
 export type PublicRecord = ReturnType<typeof publicRecord>;

@@ -34,7 +34,7 @@ export async function seedSample({ id, data }: { id: string; data: Scoped }) {
   const board = meeting(school, 7, readText(words("school.vtt")), {}), lunch = find(board, /lunch/i);
   on(5, 15, () => { for (const i of itemsOf(data, board.id)) setItem(eli, i.id, i.id === lunch.id ? { mover: "Theo Marchetti", seconder: "Grace Okafor", state: "checked" } : { state: "checked" }); }); on(5, 16, () => ready(board, 5));
   on(4, 13, () => setItem(joan, lunch.id, { mover: "Grace Okafor", seconder: "Theo Marchetti", notice: "An earlier version of this record had two names the wrong way round. Grace Okafor moved to put off the lunch contract, and Theo Marchetti seconded it." })); on(4, 14, () => ready(board, 4));
-  db().prepare("update correction set created_at = ? where workspace_id = ?").run(`${day(4)}T13:12:00.000Z`, id);
+  db().prepare("update correction set created_at = ?, printed_on = ? where workspace_id = ?").run(`${day(4)}T13:12:00.000Z`, day(4), id);
   on(3, 13, () => { data.update("meeting", board.id, { told: [{ at: `${day(3)}T13:12:00.000Z`, item: find(board, /Lincoln/).id, text: "Will the board say which bus routes change? Thank you for printing how each member voted." }] }); record({ workspaceId: id, userId: null, userName: "A reader" }, "reader.wrote", board.title); });
 
   // This week's council: a recording, half checked.
