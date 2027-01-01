@@ -6,7 +6,7 @@ import type { DeskItem } from "@/ui/item";
 import { clock } from "@/ui/words";
 import { usePlayer } from "./player";
 import { send } from "./send";
-import { type TLine, Transcript } from "./transcript";
+import { type Fixed, type TLine, Transcript } from "./transcript";
 
 type Trouble = { part: string; kind: "unchecked" | "stray" | "quote" | "bare"; say: string; what: string };
 type Shown = Part & { words?: string };
@@ -22,6 +22,8 @@ export function StoryDesk({ meeting, story: first, troubles: t0, items, lines, m
   const move = (n: number, by: number) => { const p = [...s.parts], [x] = p.splice(n, 1); p.splice(n + by, 0, x); edit({ parts: p }); };
   const run = async (f: () => Promise<string>) => { setBusy(true); setBad(""); setSay(""); try { setSay(await f()); } catch (e) { setBad((e as Error).message); } finally { setBusy(false); } };
   async function save() { const out = await send<{ troubles: Trouble[] }>(`/api/meetings/${meeting.id}/story`, { headline: s.headline, parts: s.parts.map(({ words: _, ...p }) => p) }, "PUT"); setTroubles(out.troubles); setS((x) => ({ ...x, state: "draft" })); setDirty(false); const r = await fetch(`/api/meetings/${meeting.id}/out?as=txt`); if (r.ok) setText(await r.text()); }
+  // A line was put right. Quotes follow it at once, and a story that was ready is a draft again.
+  async function fixed(f: Fixed) { setS((x) => ({ ...x, ...(f.corrected ? { state: "draft" as const } : {}), parts: x.parts.map((p) => { const q = f.quotes.find((q) => q.id === p.id && q.from === p.quote?.from && q.to === p.quote.to); return q ? { ...p, words: q.words } : p; }) })); if (f.corrected) setTroubles(f.troubles); const r = await fetch(`/api/meetings/${meeting.id}/out?as=txt`); if (r.ok) setText(await r.text()); }
   const open = troubles.filter((t) => t.kind !== "stray" || !sure.includes(keyOf(t)));
   const quote = (l: TLine) => edit({ parts: [...s.parts, { id: newId(), text: `“${l.text}”`, items: [], words: l.text, quote: { from: l.from, to: l.to, at: l.at, who: l.who ?? "" } }] });
   const issues = (id: string) => troubles.filter((t) => t.part === id).map((t) => <li key={keyOf(t)}>{t.kind === "stray" ? <label><input type="checkbox" checked={sure.includes(keyOf(t))} onChange={(e) => setSure(e.target.checked ? [...sure, keyOf(t)] : sure.filter((x) => x !== keyOf(t)))} /> <span>{t.say} <b>I checked it myself.</b></span></label> : t.say}</li>);
@@ -49,7 +51,7 @@ export function StoryDesk({ meeting, story: first, troubles: t0, items, lines, m
         <form className="again" onSubmit={(e) => { e.preventDefault(); setAsking(true); }}><h2>Start over from the checked items</h2><p data-part="field"><label htmlFor="lead">Lead with</label><select id="lead" value={lead} onChange={(e) => setLead(e.target.value)}><option value="">What matters most, by our rule</option>{checked.map((i) => <option key={i.id} value={i.id}>{i.title.slice(0, 90)}</option>)}</select></p>
           {asking ? <span className="row" role="group" aria-label="Write a new draft?">This replaces the story above. Versions marked ready are kept. <button type="button" disabled={busy} onClick={() => run(async () => { await send(`/api/meetings/${meeting.id}/story`, { lead: lead || undefined }); window.location.reload(); return ""; })}>Yes, write a new draft</button><button type="button" className="quiet" onClick={() => setAsking(false)}>Keep it</button></span> : <button type="submit">Write a new draft</button>}</form>
       </div>
-      <div className="desk-side">{player.bar}<Transcript meeting={meeting.id} lines={lines} at={player.at} on={player.has} play={player.has ? (x) => player.seek(x) : null} onLine={quote} action="Quote" /></div>
+      <div className="desk-side">{player.bar}<Transcript meeting={meeting.id} lines={lines} at={player.at} on={player.has} play={player.has ? (x) => player.seek(x) : null} onLine={quote} action="Quote" onFixed={(f) => void fixed(f)} /></div>
     </div>
   );
 }

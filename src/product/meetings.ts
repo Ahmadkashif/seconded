@@ -60,10 +60,17 @@ const kept = (d: Scoped, meetingId: string) => d.list<Kept>("transcript", { wher
 export function wordsOf(d: Scoped, meetingId: string): { t: Transcript; lines: (Line & { fixed?: string })[] } | null {
   const k = kept(d, meetingId); if (!k) return null; const t = read<Transcript>(k.heard), fixes = read<Record<string, { text: string; by: string }>>(k.fixes); return { t, lines: linesOf(t).map((l) => (fixes[l.from] ? { ...l, text: fixes[l.from].text, fixed: fixes[l.from].by } : l)) };
 }
-export const LineIn = z.object({ from: z.number().int().min(0), text: text(3000) });
-export function fixLine(ws: Workspace, meetingId: string, { from, text: to }: z.infer<typeof LineIn>) {
-  ws.data.get("meeting", meetingId, it); const k = kept(ws.data, meetingId); if (!k) throw new Oops(409, "This meeting has no words yet."); const line = linesOf(read<Transcript>(k.heard)).find((l) => l.from === from); if (!line) throw new Oops(400, "That line is not in this meeting.");
-  const fixes = read<Record<string, { text: string; by: string }>>(k.fixes), was = fixes[from]?.text ?? line.text; if (!to || to === line.text) delete fixes[from]; else fixes[from] = { text: to, by: ws.userName }; ws.data.update("transcript", k.id, { fixes }); if (was !== (to || line.text)) ws.record("line.corrected", ws.data.get<Meeting>("meeting", meetingId).title, was, to || line.text);
+export const LineIn = z.object({ from: z.number().int().min(0), text: text(3000), notice: text(600).optional() });
+export function fixLine(ws: Workspace, meetingId: string, { from, text: to, notice }: z.infer<typeof LineIn>) {
+  const m = ws.data.get<Meeting>("meeting", meetingId, it); const k = kept(ws.data, meetingId); if (!k) throw new Oops(409, "This meeting has no words yet."); const line = linesOf(read<Transcript>(k.heard)).find((l) => l.from === from); if (!line) throw new Oops(400, "That line is not in this meeting.");
+  return db().transaction(() => {
+    const s = storyOf(ws.data, meetingId), quotes = () => read<Part[]>(s?.parts ?? "[]").flatMap((p) => (p.quote ? [{ id: p.id, from: p.quote.from, to: p.quote.to, words: quoteText(ws.data, meetingId, p.quote) }] : [])), before = quotes();
+    const fixes = read<Record<string, { text: string; by: string }>>(k.fixes), was = fixes[from]?.text ?? line.text; if (!to || to === line.text) delete fixes[from]; else fixes[from] = { text: to, by: ws.userName }; ws.data.update("transcript", k.id, { fixes }); if (was !== (to || line.text)) ws.record("line.corrected", m.title, was, to || line.text);
+    // A story that is ready takes its quotes from these words. It must not change under the name of the person who checked it.
+    const after = quotes(), moved = after.flatMap((q, n) => (q.words === before[n].words ? [] : [n])), corrected = s?.state === "ready" && moved.length > 0, list = (of: typeof after) => `quote: ${[...new Set(moved.map((n) => of[n].words.replace(/[.,;]$/, "")))].join("; ")}`;
+    if (corrected) putRight(ws, m, s, { item_id: null, was: list(before), is_now: list(after) }, m.title, notice, "A story that is marked ready quotes this line.");
+    return { corrected, quotes: after, troubles: s ? troubles(ws.data, m, s) : [] };
+  })();
 }
 
 /** Runs the finder. Items a person has touched stay as they are. */
@@ -109,6 +116,11 @@ function sane(g: { yes?: number | null; no?: number | null; outcome?: string; mo
   if (g.mover && g.mover === g.seconder) throw new Oops(400, "The same person can't move and second a motion.");
 }
 /** Changes, checks or drops an item. Once the story is out, a change needs a note for readers. */
+/** Something a ready story says was wrong: readers get a line about it, and the story goes back to draft. */
+function putRight(ws: Workspace, m: Meeting, s: Story, g: { item_id: string | null; was: string; is_now: string }, subject: string, notice: string | undefined, why: string) {
+  if (!notice || notice.length < 10) throw new Oops(409, `${why} Write a correction for readers, so they can see what was wrong.`, "needs_notice");
+  ws.data.insert("correction", { ...g, meeting_id: m.id, notice, by_name: ws.userName, printed_on: today(ws) }); ws.data.update("story", s.id, { state: "draft", ready_by: "", ready_at: null }); ws.record("correction.written", subject, null, notice);
+}
 export function setItem(ws: Workspace, id: string, { notice, ...g }: z.infer<typeof ItemIn>) {
   const was = ws.data.get<Item>("item", id, "That item"), m = ws.data.get<Meeting>("meeting", was.meeting_id), now = new Date().toISOString();
   return db().transaction(() => {
@@ -118,8 +130,7 @@ export function setItem(ws: Workspace, id: string, { notice, ...g }: z.infer<typ
     if (g.state === "checked") { next.checked_by = ws.userName; next.checked_at = now; } else if (g.state === "found" || g.state === "dropped") { next.checked_by = g.state === "dropped" ? ws.userName : ""; next.checked_at = g.state === "dropped" ? now : null; }
     const i = ws.data.update<Item>("item", id, next), changed = differ(was, i); sane({ yes: i.yes, no: i.no, mover: i.mover, seconder: i.seconder }); const s = storyOf(ws.data, m.id), out = s?.state === "ready" && read<Part[]>(s.parts).some((p) => p.items.includes(id));
     if (out && (changed.length || (i.state !== "checked" && was.state === "checked"))) {
-      if (!notice || notice.length < 10) throw new Oops(409, "The story about this meeting is marked ready. Write a correction for readers, so they can see what was wrong.", "needs_notice");
-      ws.data.insert("correction", { meeting_id: m.id, item_id: id, was: changed.map((c) => `${c.word}: ${c.was}`).join("; ") || was.title, is_now: changed.map((c) => `${c.word}: ${c.now}`).join("; ") || "Removed", notice, by_name: ws.userName, printed_on: today(ws) }); ws.data.update("story", s.id, { state: "draft", ready_by: "", ready_at: null }); ws.record("correction.written", i.title, null, notice);
+      putRight(ws, m, s, { item_id: id, was: changed.map((c) => `${c.word}: ${c.was}`).join("; ") || was.title, is_now: changed.map((c) => `${c.word}: ${c.now}`).join("; ") || "Removed" }, i.title, notice, "The story about this meeting is marked ready.");
     }
     if (changed.length) ws.record("item.changed", i.title, changed.map((c) => `${c.word}: ${c.was}`).join("; "), changed.map((c) => `${c.word}: ${c.now}`).join("; ")); if (g.state && g.state !== was.state) ws.record(`item.${g.state === "found" ? "reopened" : g.state}`, i.title, null, m.title); return { item: i };
   })();

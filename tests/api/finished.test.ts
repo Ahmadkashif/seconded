@@ -35,11 +35,29 @@ test("each ready version is kept word for word through an edit, a new draft, a c
   const p = await signUp(), id = await drafted(p), name = p.email.split("@")[0], printed: string[] = [], go = async () => { await ready(p, id); printed.push(await text(p, id)); };
   const heard = (JSON.parse((db().prepare("select heard from transcript where meeting_id = ?").get(id) as { heard: string }).heard) as { words: string[][] }).words, line = (await import("@/product/meetings")).wordsOf((await import("@/server/scoped")).scoped(p.ws), id)!.lines[0];
   await edit(p, id, [{ id: "q1", text: "x", items: [], quote: { from: line.from, to: line.to, at: 1, who: "Ruth Castellan" } }]); await go(); expect(printed[0]).toContain(heard[line.from][1]);
-  await p.ok("PATCH", `/api/meetings/${id}/lines`, { from: line.from, text: "Other words now." }); expect(await text(p, id)).toContain("Other words now"); expect(kept(id)[0].words).toBe(printed[0]);
+  await p.ok("PATCH", `/api/meetings/${id}/lines`, { from: line.from, text: "Other words now.", notice: "We misquoted the mayor here." }); expect(await text(p, id)).toContain("Other words now"); expect(kept(id)[0].words).toBe(printed[0]);
   await p.ok("PUT", `/api/meetings/${id}/story`, { ...story(id), headline: "Council votes on the parking fine" }); await go(); // an edit
   await p.ok("POST", `/api/meetings/${id}/story`, {}); await go(); // a new draft
   const fine = (await items(id)).find((i) => /parking fine/.test(i.title))!; await p.ok("PATCH", `/api/items/${fine.id}`, { yes: 1, no: 4, notice: "We printed the wrong count on the parking fine." }); await p.ok("POST", `/api/meetings/${id}/story`, {}); await go(); // a correction
   expect(new Set(printed).size).toBe(4); expect(printed.join()).not.toContain("DRAFT"); expect(kept(id).map((v) => v.words)).toEqual(printed); expect(kept(id).map((v) => v.ready_by)).toEqual([name, name, name, name]); expect(kept(id)[3].words).toContain("We printed the wrong count");
+});
+
+test("a line that a ready story quotes is put right only with a correction, and the story goes back to draft", async () => {
+  const p = await signUp(), id = await drafted(p), name = p.email.split("@")[0], lines = (await import("@/product/meetings")).wordsOf((await import("@/server/scoped")).scoped(p.ws), id)!.lines, [quoted, cut, free] = [lines[0], lines[1], lines[2]], state = () => db().prepare("select state, ready_by from story where meeting_id = ?").get(id), notes = () => db().prepare("select item_id, was, is_now, notice, by_name from correction where meeting_id = ?").all(id), fix = (from: number, g: object) => p.call("PATCH", `/api/meetings/${id}/lines`, { from, ...g });
+  // One line is quoted whole, and one is cut to its first two words.
+  await edit(p, id, [{ id: "q1", text: "x", items: [], quote: { from: quoted.from, to: quoted.to, at: 1, who: "Ruth Castellan" } }, { id: "q2", text: "x", items: [], quote: { from: cut.from, to: cut.from + 2, at: 2, who: "Dale Huffner" } }]); await ready(p, id); const printed = await text(p, id);
+  // Lines that change nothing in the story are free, and so is saving the same words again.
+  for (const [from, to] of [[free.from, "Nobody quoted this."], [cut.from, `${cut.text} And more.`], [quoted.from, quoted.text]] as const) { const r = await fix(from, { text: to }); expect(r.status).toBe(200); expect((await r.json()).corrected).toBe(false); }
+  expect(await text(p, id)).toBe(printed); expect(state()).toEqual({ state: "ready", ready_by: name }); expect(notes()).toEqual([]);
+  // The quoted line: refused without a line for readers, and then nothing at all has changed.
+  const history = () => db().prepare("select count(*) n from audit where workspace_id = ?").get(p.ws), had = history();
+  for (const notice of [undefined, "Oops"]) { const r = await fix(quoted.from, { text: "What was really said.", notice }); expect(r.status).toBe(409); expect((await r.json()).error).toMatch(/quotes this line\. Write a correction for readers/); }
+  expect(await text(p, id)).toBe(printed); expect(await (await p.get(`/api/meetings/${id}/out?as=words`)).text()).not.toContain("What was really said"); expect(history()).toEqual(had); expect(state()).toEqual({ state: "ready", ready_by: name });
+  const r = await p.ok("PATCH", `/api/meetings/${id}/lines`, { from: quoted.from, text: "What was really said.", notice: "We misquoted the mayor at the start." }); expect(r.corrected).toBe(true); expect(r.quotes.find((q: { id: string }) => q.id === "q1").words).toBe("What was really said.");
+  expect(state()).toEqual({ state: "draft", ready_by: "" }); expect(notes()).toEqual([{ item_id: null, was: `quote: ${quoted.text.replace(/[.,;]$/, "")}`, is_now: "quote: What was really said", notice: "We misquoted the mayor at the start.", by_name: name }]);
+  const now = await text(p, id); expect(now).toContain("DRAFT"); expect(now).toContain("What was really said"); expect(now).toContain("We misquoted the mayor at the start."); expect(kept(id).map((v) => v.words)).toEqual([printed]);
+  // It is a draft now, so the same line can be changed again without another correction.
+  expect((await fix(quoted.from, { text: "Said otherwise." })).status).toBe(200); expect(notes()).toHaveLength(1);
 });
 
 test("a story that is ready can't be marked again under another name", async () => {
