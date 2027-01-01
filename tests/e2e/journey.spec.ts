@@ -66,6 +66,9 @@ test("a newsroom hears a recording, checks the votes, prints a story, and correc
   await page.goto("/forgot"); await page.getByLabel("Email").fill(email); await page.getByRole("button", { name: "Send me a link" }).click(); await expect(page.getByText("a link is on its way")).toBeVisible();
   await page.goto(linkIn(lastMail(email))); await page.getByLabel("New password").fill("a brand new password"); await page.getByRole("button", { name: "Save new password" }).click(); await page.waitForURL("**/sign-in?reset=1");
   await signIn(page, email, "a brand new password"); await expect(page.locator(".meetings li")).toHaveCount(1);
+  // The zone came from the browser when the workspace was made.
+  await page.goto("/app/settings"); const zone = page.getByRole("combobox", { name: "Time zone" }); await expect(zone).toHaveValue(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
+  await zone.selectOption("America/Los_Angeles"); await page.getByRole("button", { name: "Save time zone" }).click(); await expect(page.getByText("Saved.")).toBeVisible(); await page.reload(); await expect(zone).toHaveValue("America/Los_Angeles");
   await page.goto("/app/settings"); await checkPage(page); expect(Object.keys(unzipSync((await file(page, "Download everything in this workspace")).data)).some((f) => /council.*\.webm$/.test(f))).toBe(true);
   await page.getByRole("button", { name: "Delete workspace" }).click(); await page.getByRole("button", { name: "Yes, delete workspace" }).click(); await page.waitForURL("**/welcome");
   expect(errors.filter((e) => !/40[49] \(/.test(e))).toEqual([]);
@@ -82,7 +85,7 @@ test("invite a colleague, who can work but not delete the workspace", async ({ p
   await signUp(page); await addCouncil(page); await addCaptions(page); const guest = newEmail("guest"); await page.goto("/app/settings"); await page.getByLabel("Email of the person to invite").fill(guest); await page.getByRole("button", { name: "Invite", exact: true }).click(); await expect(page.getByText(guest)).toBeVisible();
   const other = await browser.newContext({ viewport: page.viewportSize() }), theirs = await other.newPage(); await theirs.goto(linkIn(lastMail(guest))); await expect(theirs.getByRole("heading", { name: "Join Wexley Courier" })).toBeVisible(); await checkPage(theirs);
   await theirs.getByLabel("Your name").fill("Eli"); await theirs.getByLabel("Password").fill(password); await theirs.getByRole("button", { name: "Create account and join" }).click(); await expect(theirs.locator(".meetings li")).toHaveCount(1); await theirs.locator(".meetings a").first().click(); await theirs.getByRole("button", { name: "That’s right" }).first().click(); await theirs.getByRole("button", { name: /^All/ }).click(); await expect(theirs.getByText("Checked by Eli")).toBeVisible();
-  await theirs.goto("/app/settings"); await expect(theirs.getByRole("button", { name: "Delete workspace" })).toHaveCount(0); await other.close();
+  await theirs.goto("/app/settings"); await expect(theirs.getByRole("button", { name: "Delete workspace" })).toHaveCount(0); await expect(theirs.getByText("An owner can change it.")).toBeVisible(); await other.close();
 });
 
 test("a council can be changed and deleted, with its meetings", async ({ page }) => {
