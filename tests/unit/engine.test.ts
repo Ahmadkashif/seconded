@@ -142,3 +142,34 @@ test("a chair who says 'Move by' and 'Second by' names both people, and the next
 test("the number of a resolution is not a count", () => {
   expect(one("I move that we adopt resolution twenty twenty six oh three, the budget amendment.", "Second.", "Roll call vote. Huffner? Yes. Raman? Yes. Beasley? Yes.", "Resolution twenty twenty six oh four is next.")).toMatchObject({ yes: null, no: null, outcome: "passed" });
 });
+
+const closing = ["Second.", "All those in favor?", "Aye.", "Opposed? The motion carries."], moved = (...rows: string[]) => { const v = one(...rows, ...closing); return [v.title, v.outcome]; };
+test("a motion to move something keeps its verb, in the title, the headline and the first paragraph", () => {
+  const asked = "move the Saturday market to Depot Street until October 30", roll = ["Second.", "The clerk will call the roll.", "Huffner?", "Yes.", "Raman?", "No.", "Tackett?", "Yes.", "Beasley?", "No.", "Castellan?", "Yes.", "The motion passes three to two."];
+  const v = one(`I move to ${asked}.`, ...roll); expect(v).toMatchObject({ title: "Move the Saturday market to Depot Street until October 30", outcome: "passed", yes: 3, no: 2 });
+  const d = draft({ body: "Sample Town Council", place: "", heldOn: "2027-05-11", title: "", seconds: 60 }, [fact({ ...v })]); expect(d.headline).toBe(`Sample Town Council votes to ${asked}, 3-2`); expect(d.parts[0].text).toBe(`The Sample Town Council voted 3-2 to ${asked} at its Tuesday, May 11, meeting.`);
+});
+test("other ways to say that something moves keep the verb too", () => {
+  for (const [said, title] of [["I move that we move the Saturday market to Depot Street.", "Move the Saturday market to Depot Street"], ["Motion to move the town hall to Main Street.", "Move the town hall to Main Street"], ["I make a motion to move the library to Main Street.", "Move the library to Main Street"], ["I, Priya Raman, move to move the polling place to the school.", "Move the polling place to the school"], ["I'd like to make a motion that we move the council meeting to Tuesday.", "Move the council meeting to Tuesday"], ["I move to move $5,000 from the park fund to the road fund.", "Move $5,000 from the park fund to the road fund"], ["I move that we move to executive session.", "Move to executive session"]]) expect(moved(said), said).toEqual([title, "passed"]);
+  expect(one("Is there a motion to move the farm stand to Oak Street?", "So moved.", ...closing).title).toBe("Move the farm stand to Oak Street"); expect(one("Next, consider moving the bus stop to Elm Street.", "So moved.", ...closing).title).toBe("Move the bus stop to Elm Street");
+});
+test("a move that only puts the motion still goes from the title", () => {
+  for (const [said, title] of [["I move to approve the contract.", "Approve the contract"], ["I make a motion to move to approve the contract.", "Approve the contract"], ["I move, move to approve the contract.", "Approve the contract"], ["I move to move approval of the contract.", "Approve the contract"], ["I make a motion to move that we adopt the plan.", "Adopt the plan"], ["I make a motion to move the council adopt the plan.", "Adopt the plan"], ["I make a motion to move the fee be waived for the scouts.", "Waive the fee for the scouts"]]) expect(moved(said), said).toEqual([title, "passed"]);
+});
+test("moving a matter to a later meeting puts it off, moving a thing does not", () => {
+  for (const s of ["I move to move the hearing to our next meeting.", "I move to move the item until October.", "I move that the matter be moved to the June meeting."]) expect(moved(s)[1], s).toBe("tabled"); expect(moved("I move that the market be moved to Depot Street until October 30.")).toEqual(["Move the market to Depot Street until October 30", "passed"]);
+});
+test("No. is an answer with a line of its own, and short for number only before a figure", () => {
+  const rows = (...r: string[]) => linesOf(readText(["Welcome to this meeting of the town council, with a full agenda tonight, so let us start now and be very brief.", ...r].map((x, i) => `${clock(100 + i * 2)} ${x}`).join("\n"))).slice(1).map((l) => `${clock(l.at)} ${l.text}`);
+  expect(rows("Linden?", "No.", "Maple?", "No.", "Mr. Alder?", "No.")).toEqual(["1:42 Linden?", "1:44 No.", "1:46 Maple?", "1:48 No.", "1:50 Mr. Alder?", "1:52 No."]);
+  for (const s of ["Next is No. 12 on the agenda.", "We adopt Ordinance No. 2027-4 tonight.", "That is Resolution No. R-2027-4 again.", "We turn to Item No. Twelve now."]) expect(rows(s), s).toEqual([`1:42 ${s}`]);
+  expect(rows("Linden? No. Maple? Yes.").map((x) => x.replace(/^\S+ /, ""))).toEqual(["Linden?", "No.", "Maple?", "Yes."]); expect(rows("Maple? No. 3-2, the motion passes.").map((x) => x.replace(/^\S+ /, ""))).toEqual(["Maple?", "No.", "3-2, the motion passes."]);
+  expect(rows("Linden?", "No.", "12 people spoke.")).toEqual(["1:42 Linden?", "1:44 No.", "1:46 12 people spoke."]);
+});
+test("what these motions say today stays as it is", () => {
+  const town = ["Fay Maple", "Cora Hazel", "June Birch", "Otto Linden", "Reed Alder"].map((name) => ({ name })), roll = (no: string[]) => ["The clerk will call the roll.", ...town.flatMap(({ name }) => [`${name.split(" ")[1]}?`, no.includes(name) ? "No." : "Yes."])];
+  const t = talk("I move to open the town pool at 7 in the morning from June 14.", "Motion by Hazel, second by Linden.", "All those in favor?", "Aye.", "Opposed? The motion carries.", "I move to hold the Saturday market on Depot Street until October 30.", "Second.", ...roll(["Otto Linden", "Reed Alder"]), "The motion passes three to two.", "I move to close Mill Bridge for repairs from June 7 to June 18.", "Second.", ...roll(["Fay Maple"]), "The motion passes four to one.", "I move to buy a used snowplow for forty eight thousand dollars.", "Second.", ...roll([]), "The motion passes five to zero.");
+  const v = findVotes(t, { members: town }); expect(v.map((x) => [x.title, x.outcome, x.yes, x.no])).toEqual([["Open the town pool at 7 in the morning from June 14", "passed", null, null], ["Hold the Saturday market on Depot Street until October 30", "passed", 3, 2], ["Close Mill Bridge for repairs from June 7 to June 18", "passed", 4, 1], ["Buy a used snowplow for $48,000", "passed", 5, 0]]);
+  expect([v[0].mover, v[0].seconder]).toEqual(["Cora Hazel", "Otto Linden"]); const m = { body: "Sample Town Council", place: "", heldOn: "2027-05-11", title: "", seconds: 60 }, d = (i: number) => draft(m, [fact({ ...v[i] })]);
+  expect(d(2).headline).toBe("Sample Town Council votes to close Mill Bridge for repairs from June 7 to June 18, 4-1"); expect(d(2).parts[0].text).toBe("The Sample Town Council voted 4-1 to close Mill Bridge for repairs from June 7 to June 18 at its Tuesday, May 11, meeting."); expect(d(1).parts[0].text).toContain("until October 30 at its Tuesday, May 11, meeting"); expect(d(0).parts[1].text).toContain("It was a voice vote and no count was read aloud.");
+});

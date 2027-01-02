@@ -22,6 +22,14 @@ test("sign up, sign out, sign in; the password is stored hashed", async () => {
   expect(JSON.stringify(db().prepare("select * from account").all())).not.toContain(password);
 });
 
+test("a device that was signed out elsewhere signs in at the first try", async () => {
+  const p = await signUp();
+  db().prepare("delete from session where userId = ?").run(p.userId);
+  expect((await p.get("/api/meetings")).status).toBe(401);
+  await p.ok("POST", "/api/auth/sign-in/email", { email: p.email, password });
+  expect((await p.get("/api/meetings")).status).toBe(200);
+});
+
 test("the cookie can't be read by scripts or sent from other sites", async () => {
   const res = await new Browser().post("/api/auth/sign-up/email", { name: "C", email: "cookie@example.com", password });
   expect(res.headers.getSetCookie().find((c) => c.includes("session_token"))).toMatch(/HttpOnly.*SameSite=Lax/i);

@@ -1,3 +1,4 @@
+import { isNumber } from "./numbers.ts";
 /** What was said and when. Words keep their own time, so every fact can point at a moment in the recording. */
 export type Word = [at: number, text: string];
 export type Transcript = { words: Word[]; seconds: number; /** Who speaks from this word on, when the file says so. */ who?: [from: number, name: string][] };
@@ -18,6 +19,8 @@ export const asPrinted = (words: Word[]): Word[] => words.map(([at, w], i) => { 
 
 /** Speech to text puts a full stop at every pause. A small letter right after it means the sentence went on. */
 const carriesOn = (w: Word[], i: number) => !!w[i + 1] && w[i + 1][0] - w[i][0] < 2 && /^[a-z]/.test(w[i + 1][1]) && !/^(mister|misses|okay|yes|yeah|no|aye)\b/.test(w[i + 1][1]) && /[.?]$/.test(w[i][1]);
+/** "No." is short for "number" only right before a figure: "No. 12", "Ordinance No. 2027-4". After a question or before a count, "Maple? No. 3-2", it is an answer. */
+const forNumber = (w: Word[], i: number) => { const before = w[i - 1]?.[1] ?? "", next = w[i + 1]?.[1] ?? ""; return w[i][1] === "No." && !/\?["')\]]*$/.test(before) && (/^[#(]?(?:[A-Z]{1,3}-?)?\d/.test(next) ? !(/[.!,]$/.test(before) && /^\d{1,2}[-–]\d{1,2}\b/.test(next)) : isNumber(next) && /^[a-z]/i.test(before) && !/[.!,]$/.test(before)); };
 /** Sentences, cut at full stops, at a change of speaker and at long silences. */
 export function linesOf(t: Transcript): Line[] {
   const out: Line[] = [], who = t.who ?? []; let from = 0, w = -1;
@@ -26,7 +29,7 @@ export function linesOf(t: Transcript): Line[] {
     const [at, text] = t.words[i];
     if (who[w + 1]?.[0] === i) { close(i, who[w]?.[1]); w++; }
     if (i > from && at - t.words[i - 1][0] > 2.5) close(i, who[w]?.[1]);
-    if ((!carriesOn(t.words, i) && /[.?!]["')\]]*$/.test(text) && !/^(Mr|Mrs|Ms|Dr|St|No|Jr|Sr|Rev|Hon|Lt|Sgt|Ave|Rd|vs|[A-Z])\.$/.test(text)) || i - from >= 60) close(i + 1, who[w]?.[1]);
+    if ((!carriesOn(t.words, i) && /[.?!]["')\]]*$/.test(text) && !/^(Mr|Mrs|Ms|Dr|St|Jr|Sr|Rev|Hon|Lt|Sgt|Ave|Rd|vs|[A-Z])\.$/.test(text) && !forNumber(t.words, i)) || i - from >= 60) close(i + 1, who[w]?.[1]);
   }
   close(t.words.length, who[w]?.[1]);
   out.forEach((l, i) => { const last = t.words[l.to - 1][0] + 0.8, next = out[i + 1]?.at ?? (t.seconds || last); l.until = Math.max(l.at + 0.5, Math.min(last, Math.max(next, l.at + 0.5))); });
