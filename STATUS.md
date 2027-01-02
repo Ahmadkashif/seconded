@@ -1,6 +1,6 @@
 # Status
 
-Seconded, first version. Checked January 1, 2027. Port 5222.
+Seconded, first version. Checked January 2, 2027. Port 5222.
 
 ## Acceptance criteria
 
@@ -25,13 +25,24 @@ Seconded, first version. Checked January 1, 2027. Port 5222.
 
 ## Measured
 
-From a clean copy on January 1, 2027:
+On January 2, 2027, after the fixes below:
 
-- Unit and API tests: 120 of 120 passed. Type check clean. `npm audit`: 0 vulnerabilities.
-- Browser tests with the real speech model, laptop and 360 px phone: 22 of 22 passed.
+- Unit and API tests: 127 of 127 passed. Type check and build clean.
+- Browser tests with the real speech model, laptop and 360 px phone: 22 of 22 passed. In the run before it, on a busy machine, the laptop test of a video's sound passed its 60 second limit while the recording was still being written down.
+- The reading figures in `eval/RESULTS.md` did not change. All 20 meetings were scored again with the code before and after.
+
+From a clean copy on January 1, 2027, not repeated since:
+
+- `npm audit`: 0 vulnerabilities.
 - `docker compose up --build`: builds, starts, answers `/api/health`, and hears a recording.
 - Lighthouse: home, pricing and method pages score 91 to 100 for performance on a phone and 100 on a laptop, and 100 for accessibility. The home page is 258 KB with its pictures and fonts.
 - The app sends no usage data to the makers of its web framework or payment library (`tests/api/usage-data.test.ts`).
+
+## Fixed on January 2, 2027
+
+- "I move to move the market to Depot Street" lost its verb in the title, the headline and the first paragraph. It is kept now. Moving a thing to a place until a date counts as passed, not as put off.
+- "No." in a roll call was joined to the next line, because it was read as "number". It is "number" now only before a figure, as in "No. 12".
+- A device whose session had ended elsewhere had to sign in twice. Once is enough now.
 
 ## Not done, and limits
 
